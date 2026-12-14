@@ -14,7 +14,7 @@ module;
 export module helios.imgui.widgets.MainMenuWidget;
 
 import helios.imgui.ImGuiWidget;
-
+import helios.ecs.entity;
 export namespace helios::imgui::widgets {
 
     /**
@@ -29,7 +29,7 @@ export namespace helios::imgui::widgets {
      * Settings are automatically saved to and loaded from ImGui's imgui.ini file.
      */
     class MainMenuWidget : public ImGuiWidget {
-
+        using EntityWorld = helios::ecs::entity::EntityWorld;
     private:
         /**
          * @brief Window background transparency (0.0 - 1.0).
@@ -180,7 +180,7 @@ export namespace helios::imgui::widgets {
         /**
          * @brief Renders the main menu bar.
          */
-        void draw() override {
+        void draw(EntityWorld& entityWorld) override {
             // Apply settings on first draw
             if (firstDraw_) {
                 applyTransparency();

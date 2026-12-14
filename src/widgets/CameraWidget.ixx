@@ -13,12 +13,12 @@ module;
 export module helios.imgui.widgets.CameraWidget;
 
 import helios.imgui.ImGuiWidget;
+import helios.imgui.types;
 
 import helios.engine.core.components.DebugNameComponent;
 
 import helios.engine.runtime.GameWorld;
-import helios.ecs.entity.QueryAccessSet;
-import helios.ecs.entity.query.Query;
+import helios.ecs.entity;
 
 import helios.engine.scene.components;
 import helios.engine.scene.types;
@@ -45,16 +45,25 @@ export namespace helios::imgui::widgets {
     template<typename TRenderHandles>
     class CameraWidget : public ImGuiWidget {
 
+        using EntityWorld = helios::ecs::entity::EntityWorld;
         using GameWorld = helios::engine::runtime::GameWorld;
         using ViewportHandle = typename TRenderHandles::ViewportHandle;
         using CameraHandle = typename TRenderHandles::CameraHandle;
 
+        using SceneBindingComponent = helios::engine::scene::components::SceneBindingComponent<TRenderHandles>;
+
         using ViewportCameraBindingComponent =
             helios::engine::scene::components::CameraBindingComponent<TRenderHandles>;
 
-        using ViewportCameraQuery = ecs::entity::query::Query<
+        using ViewportSceneQuery = ecs::entity::query::Query<
             ViewportHandle,
-            ecs::entity::ReadSet<ViewportCameraBindingComponent>,
+            ecs::entity::ReadSet<SceneBindingComponent>,
+            ecs::entity::WriteSet<>
+        >;
+
+        using CameraQuery = ecs::entity::query::Query<
+            CameraHandle,
+            ecs::entity::ReadSet<SceneBindingComponent>,
             ecs::entity::WriteSet<>
         >;
 
@@ -97,7 +106,6 @@ export namespace helios::imgui::widgets {
             float zFar = 1000.0f;
         };
 
-        GameWorld* gameWorld_ = nullptr;
         CameraHandle cameraHandle_{};
         std::vector<ViewportCameraEntry> viewportCameraEntries_{};
         int selectedViewportCameraIndex_ = -1;
@@ -123,11 +131,12 @@ export namespace helios::imgui::widgets {
         CameraSnapshot resetSnapshot_{};
 
         [[nodiscard]] std::string makeViewportCameraLabel(
+            EntityWorld& entityWorld,
             const ViewportHandle viewportHandle,
             const CameraHandle cameraHandle
         ) {
-            auto viewportEntity = gameWorld_->find(viewportHandle);
-            auto cameraEntity = gameWorld_->find(cameraHandle);
+            auto viewportEntity = entityWorld.find(viewportHandle);
+            auto cameraEntity = entityWorld.find(cameraHandle);
 
             auto* viewportDebugNameCmp = viewportEntity
                 ? viewportEntity->template get<DebugNameComponent>()
@@ -146,7 +155,7 @@ export namespace helios::imgui::widgets {
                     : "Camera " + std::to_string(cameraHandle.entityId()));
         }
 
-        void refreshViewportCameraEntries() {
+        void refreshViewportCameraEntries(EntityWorld& entityWorld) {
             const auto previousCameraHandle = cameraHandle_;
             ViewportHandle previousViewportHandle{};
             bool hasPreviousViewport = false;
@@ -159,28 +168,35 @@ export namespace helios::imgui::widgets {
 
             viewportCameraEntries_.clear();
 
-            if (!gameWorld_) {
-                selectedViewportCameraIndex_ = -1;
-                cameraHandle_ = {};
-                syncedFromEntity_ = false;
-                return;
-            }
 
-            auto viewportCameraQuery = ViewportCameraQuery{
-                &gameWorld_->template entityManager<ViewportHandle>()
+
+            auto viewportSceneQuery = ViewportSceneQuery{
+                &entityWorld.template entityManager<ViewportHandle>()
             };
 
-            for (auto [viewportEntity, cameraBinding] : viewportCameraQuery) {
+            auto cameraQuery = CameraQuery{
+                &entityWorld.template entityManager<CameraHandle>()
+            };
 
+            for (auto [viewportEntity, sceneBinding] : viewportSceneQuery) {
                 const auto viewportHandle = viewportEntity.handle();
-                const auto boundCameraHandle = cameraBinding->targetHandle();
+                const auto sceneHandle = sceneBinding->targetHandle();
 
-                viewportCameraEntries_.push_back(ViewportCameraEntry{
-                    viewportHandle,
-                    boundCameraHandle,
-                    makeViewportCameraLabel(viewportHandle, boundCameraHandle)
-                });
+                for (auto [cameraEntity, SceneBinding] : cameraQuery) {
+
+                    const auto cameraHandle = cameraEntity.handle();
+                    const auto cameraSceneHandle = SceneBinding->targetHandle();
+
+                    viewportCameraEntries_.push_back(ViewportCameraEntry{
+                       viewportHandle,
+                       cameraHandle,
+                       makeViewportCameraLabel(entityWorld, viewportHandle, cameraHandle)
+                   });
+
+                }
+
             }
+
 
             if (viewportCameraEntries_.empty()) {
                 selectedViewportCameraIndex_ = -1;
@@ -193,16 +209,10 @@ export namespace helios::imgui::widgets {
 
             if (hasPreviousViewport) {
                 for (int i = 0; i < static_cast<int>(viewportCameraEntries_.size()); ++i) {
-                    if (viewportCameraEntries_[i].viewportHandle == previousViewportHandle) {
-                        matchingIndex = i;
-                        break;
-                    }
-                }
-            }
-
-            if (matchingIndex < 0) {
-                for (int i = 0; i < static_cast<int>(viewportCameraEntries_.size()); ++i) {
-                    if (viewportCameraEntries_[i].cameraHandle == previousCameraHandle) {
+                    if (imGuiRuntimeContext_.isCameraSelected(
+                        viewportCameraEntries_[i].viewportHandle,
+                        viewportCameraEntries_[i].cameraHandle
+                    )) {
                         matchingIndex = i;
                         break;
                     }
@@ -336,6 +346,8 @@ export namespace helios::imgui::widgets {
             return true;
         }
 
+        ImGuiRuntimeContext<TRenderHandles>& imGuiRuntimeContext_;
+
     public:
 
         /**
@@ -343,8 +355,8 @@ export namespace helios::imgui::widgets {
          *
          * @param gameWorld World used for viewport/camera discovery and component edits.
          */
-        explicit CameraWidget(GameWorld& gameWorld) noexcept
-            : gameWorld_(&gameWorld) {}
+        explicit CameraWidget(ImGuiRuntimeContext<TRenderHandles>& imGuiRuntimeContext) noexcept
+            : imGuiRuntimeContext_(imGuiRuntimeContext) {}
 
         /**
          * @brief Renders the camera editor UI and writes changes into ECS components.
@@ -356,7 +368,7 @@ export namespace helios::imgui::widgets {
          * - editing for `PerspectiveCameraComponent`
          * - reset to the snapshot captured when the current selection became active
          */
-        void draw() override {
+        void draw(EntityWorld& entityWorld) override {
             ImGui::SetNextWindowSize(ImVec2(380, 520), ImGuiCond_FirstUseEver);
 
             if (!ImGui::Begin("Camera ECS", nullptr, ImGuiWindowFlags_NoCollapse)) {
@@ -364,13 +376,8 @@ export namespace helios::imgui::widgets {
                 return;
             }
 
-            if (!gameWorld_) {
-                ImGui::TextDisabled("GameWorld missing.");
-                ImGui::End();
-                return;
-            }
 
-            refreshViewportCameraEntries();
+            refreshViewportCameraEntries(entityWorld);
 
             if (viewportCameraEntries_.empty()) {
                 ImGui::TextDisabled("No viewport has CameraBindingComponent.");
@@ -384,11 +391,16 @@ export namespace helios::imgui::widgets {
                 selectedLabel = viewportCameraEntries_[selectedViewportCameraIndex_].label.c_str();
             }
 
+
             if (ImGui::BeginCombo("Viewport / Camera", selectedLabel)) {
                 for (int i = 0; i < static_cast<int>(viewportCameraEntries_.size()); ++i) {
-                    const bool isSelected = selectedViewportCameraIndex_ == i;
+                    const bool isSelected = imGuiRuntimeContext_.isCameraSelected(
+                        viewportCameraEntries_[i].viewportHandle,
+                        viewportCameraEntries_[i].cameraHandle
+                    );
+                    selectedViewportCameraIndex_ = isSelected ? i : selectedViewportCameraIndex_;
 
-                    if (ImGui::Selectable(viewportCameraEntries_[i].label.c_str(), isSelected)) {
+                    if (ImGui::Selectable(viewportCameraEntries_[i].label.c_str(), isSelected, ImGuiSelectableFlags_Disabled)) {
                         selectViewportCameraIndex(i);
                     }
 
@@ -400,7 +412,7 @@ export namespace helios::imgui::widgets {
                 ImGui::EndCombo();
             }
 
-            auto cameraEntityOptional = gameWorld_->find(cameraHandle_);
+            auto cameraEntityOptional = entityWorld.find(cameraHandle_);
             if (!cameraEntityOptional) {
                 ImGui::TextDisabled("Camera entity not found or stale handle.");
                 ImGui::End();

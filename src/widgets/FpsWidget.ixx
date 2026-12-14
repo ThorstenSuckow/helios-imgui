@@ -12,6 +12,7 @@ export module helios.imgui.widgets.FpsWidget;
 
 import helios.imgui.ImGuiWidget;
 import helios.engine.runtime.gameloop;
+import helios.ecs.entity;
 
 export namespace helios::imgui::widgets {
 
@@ -26,7 +27,7 @@ export namespace helios::imgui::widgets {
      * @note This widget is not thread-safe. Use from the main/render thread only.
      */
     class FpsWidget : public ImGuiWidget {
-
+        using EntityWorld = helios::ecs::entity::EntityWorld;
         using FramePacer = helios::engine::runtime::gameloop::FramePacer;
         using FpsMetrics = helios::engine::runtime::gameloop::FpsMetrics;
 
@@ -116,7 +117,7 @@ export namespace helios::imgui::widgets {
         /**
          * @brief Renders the FPS metrics UI using ImGui.
          */
-        void draw() override {
+        void draw(EntityWorld& entityWorld) override {
             if (!fpsMetrics_) {
                 return;
             }

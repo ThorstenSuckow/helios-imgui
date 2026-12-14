@@ -8,6 +8,8 @@ module;
 export module helios.imgui.ImGuiWidget;
 
 
+import helios.ecs.entity;
+
 export namespace helios::imgui {
 
     /**
@@ -21,7 +23,7 @@ export namespace helios::imgui {
      * @note Widgets are not thread-safe and must be used from the main/render thread.
      */
     class ImGuiWidget {
-
+        using EntityWorld = helios::ecs::entity::EntityWorld;
     public:
         ImGuiWidget() = default;
         virtual ~ImGuiWidget() = default;
@@ -32,7 +34,7 @@ export namespace helios::imgui {
          * Called once per frame by the owning overlay. Implementers should call
          * ImGui functions (e.g., `ImGui::Begin()`, `ImGui::Text()`) to build the UI.
          */
-        virtual void draw() = 0;
+        virtual void draw(EntityWorld& entityWorld) = 0;
 
     };
 

@@ -47,9 +47,8 @@ export namespace helios::imgui::systems {
          * @param ecsWorld The ECS world (unused in this system).
          * @return true if the update was successful.
          */
-        void update(EntityWorld& ecsWorld) noexcept {
-            (void)ecsWorld;
-            overlay_.render();
+        void update(EntityWorld& entityWorld) noexcept {
+            overlay_.render(entityWorld);
         };
 
     };

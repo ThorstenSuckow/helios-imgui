@@ -7,6 +7,7 @@ export module helios.imgui;
 
 export import helios.imgui.widgets;
 export import helios.imgui.systems;
+export import helios.imgui.types;
 
 export import helios.imgui.ImGuiBackend;
 export import helios.imgui.ImGuiGlfwOpenGLBackend;

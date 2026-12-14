@@ -13,6 +13,7 @@ export module helios.imgui.ImGuiOverlay;
 import helios.imgui.ImGuiBackend;
 import helios.imgui.ImGuiWidget;
 
+import helios.ecs.entity.EntityWorld;
 
 export namespace helios::imgui {
 
@@ -28,6 +29,7 @@ export namespace helios::imgui {
      */
     class ImGuiOverlay {
 
+        using EntityWorld = helios::ecs::entity::EntityWorld;
 
     private:
         /**
@@ -119,7 +121,7 @@ export namespace helios::imgui {
          * invokes `draw()` on each widget, then finalizes rendering via
          * `ImGui::Render()` and `renderDrawData()`.
          */
-        void render() {
+        void render(EntityWorld& entityWorld) noexcept {
 
             if (!backend_->newFrame()) {
                 return;
@@ -132,7 +134,7 @@ export namespace helios::imgui {
             }
 
             for (const auto it : widgets_) {
-                it->draw();
+                it->draw(entityWorld);
             }
 
             ImGui::Render();

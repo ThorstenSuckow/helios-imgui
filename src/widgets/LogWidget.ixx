@@ -19,7 +19,7 @@ module;
 export module helios.imgui.widgets.LogWidget;
 
 import helios.imgui.ImGuiWidget;
-
+import helios.ecs.entity;
 export namespace helios::imgui::widgets {
 
     /**
@@ -71,7 +71,7 @@ export namespace helios::imgui::widgets {
      * @note This widget uses internal locking for adding log entries from multiple threads.
      */
     class LogWidget : public ImGuiWidget {
-
+        using EntityWorld = helios::ecs::entity::EntityWorld;
     private:
         /**
          * @brief Key for the "all scopes" combined view.
@@ -432,7 +432,7 @@ export namespace helios::imgui::widgets {
         /**
          * @brief Renders the log widget using ImGui.
          */
-        void draw() override {
+        void draw(EntityWorld& entityWorld) override {
             ImGui::SetNextWindowSize(ImVec2(600, 400), ImGuiCond_FirstUseEver);
 
             // Window is dockable by default when ImGuiConfigFlags_DockingEnable is set
