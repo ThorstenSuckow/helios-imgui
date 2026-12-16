@@ -4,6 +4,7 @@
  */
 module;
 
+#include <cfloat>
 #include <string>
 #include <vector>
 #include <unordered_map>
